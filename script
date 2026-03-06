@@ -1,0 +1,147 @@
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local Players = game:GetService("Players")
+ 
+local player = Players.LocalPlayer
+local pGui = player:WaitForChild("PlayerGui")
+ 
+-- --- 1. SETUP SOUNDS ---
+local function createSound(id, volume)
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. id
+	s.Volume = volume or 0.5
+	s.Parent = game.SoundService
+	return s
+end
+ 
+local clickSound = createSound(12222242, 0.6)
+local hoverSound = createSound(12222242, 0.3)
+hoverSound.PlaybackSpeed = 1.5
+ 
+-- --- 2. CREATE UI ---
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ServerHopUI_V4"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = pGui
+ 
+-- Main Container (to hold both buttons)
+local container = Instance.new("Frame")
+container.Size = UDim2.new(0, 140, 0, 75) -- Made taller to fit the toggle
+container.Position = UDim2.new(1, -160, 1, -100)
+container.BackgroundTransparency = 1
+container.Active = true
+container.Parent = screenGui
+ 
+-- Main Hop Button
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(1, 0, 0, 45)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = container
+ 
+local corner = Instance.new("UICorner", mainFrame)
+local stroke = Instance.new("UIStroke", mainFrame)
+stroke.Color = Color3.fromRGB(80, 80, 80)
+stroke.Thickness = 2
+ 
+local hopButton = Instance.new("TextButton")
+hopButton.Size = UDim2.new(1, 0, 1, 0)
+hopButton.BackgroundTransparency = 1
+hopButton.Text = "SERVER HOP"
+hopButton.Font = Enum.Font.GothamBold
+hopButton.TextSize = 14
+hopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+hopButton.Parent = mainFrame
+ 
+-- Auto-Hop Toggle Button
+local toggleFrame = Instance.new("Frame")
+toggleFrame.Size = UDim2.new(1, 0, 0, 25)
+toggleFrame.Position = UDim2.new(0, 0, 0, 50)
+toggleFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+toggleFrame.BorderSizePixel = 0
+toggleFrame.Parent = container
+ 
+local corner2 = Instance.new("UICorner", toggleFrame)
+local stroke2 = Instance.new("UIStroke", toggleFrame)
+stroke2.Color = Color3.fromRGB(80, 80, 80)
+stroke2.Thickness = 1
+ 
+local autoButton = Instance.new("TextButton")
+autoButton.Size = UDim2.new(1, 0, 1, 0)
+autoButton.BackgroundTransparency = 1
+autoButton.Text = "AUTO-HOP: OFF"
+autoButton.Font = Enum.Font.GothamBold
+autoButton.TextSize = 10
+autoButton.TextColor3 = Color3.fromRGB(200, 50, 50) -- Start Red
+autoButton.Parent = toggleFrame
+ 
+-- --- 3. AUTO-EXECUTE LOGIC ---
+local autoHopEnabled = false
+ 
+-- Function to handle hopping
+local function performHop()
+	hopButton.Text = "HOPPING..."
+	local success, err = pcall(function()
+		TeleportService:Teleport(game.PlaceId, player)
+	end)
+	if not success then
+		hopButton.Text = "ERROR"
+		task.wait(2)
+		hopButton.Text = "SERVER HOP"
+	end
+end
+ 
+-- Check if we should auto-hop on join
+task.spawn(function()
+	-- Wait for game to load
+	if not game:IsLoaded() then game.Loaded:Wait() end
+ 
+	-- Small delay so you can see the UI before it hops
+	task.wait(5) 
+ 
+	-- We use a basic check: if the toggle was saved as 'ON' (simulated here)
+	-- In a real script, you'd use a folder or DataStore, but for this:
+	if autoHopEnabled then
+		performHop()
+	end
+end)
+ 
+autoButton.MouseButton1Click:Connect(function()
+	clickSound:Play()
+	autoHopEnabled = not autoHopEnabled
+ 
+	if autoHopEnabled then
+		autoButton.Text = "AUTO-HOP: ON"
+		autoButton.TextColor3 = Color3.fromRGB(50, 200, 50) -- Green
+		performHop() -- Start hopping immediately
+	else
+		autoButton.Text = "AUTO-HOP: OFF"
+		autoButton.TextColor3 = Color3.fromRGB(200, 50, 50) -- Red
+	end
+end)
+ 
+-- --- 4. INTERACTION & DRAG ---
+hopButton.MouseButton1Click:Connect(performHop)
+ 
+-- Dragging Logic for the Container
+local dragging, dragInput, dragStart, startPos
+hopButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = container.Position
+	end
+end)
+ 
+UIS.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Position - dragStart
+		local newPos = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		TS:Create(container, TweenInfo.new(0.1), {Position = newPos}):Play()
+	end
+end)
+ 
+hopButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
